@@ -1,7 +1,9 @@
 package com.devkumar.calculator;
 
+import android.content.ComponentName;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -72,6 +74,49 @@ public class MainActivity extends BridgeActivity {
           printView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
         }
       });
+    }
+
+    // App icon: every icon is a launcher alias in the manifest (Icon<Name>). Exactly one is enabled at a time.
+    private ComponentName iconAlias(String name) {
+      String cls = Character.toUpperCase(name.charAt(0)) + name.substring(1);
+      return new ComponentName(getPackageName(), "com.devkumar.calculator.Icon" + cls);
+    }
+
+    // Turns the chosen icon on and all the others off. allNames = comma separated list. Returns "ok" or "error: ...".
+    @JavascriptInterface
+    public String setIcon(String name, String allNames) {
+      try {
+        PackageManager pm = getPackageManager();
+        String[] names = allNames.split(",");
+        boolean known = false;
+        for (String n : names) {
+          if (n.equals(name)) known = true;
+        }
+        if (!known) return "error: unknown icon";
+        pm.setComponentEnabledSetting(iconAlias(name), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+        for (String n : names) {
+          if (n.isEmpty() || n.equals(name)) continue;
+          pm.setComponentEnabledSetting(iconAlias(n), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+        }
+        return "ok";
+      } catch (Exception e) {
+        return "error: " + e.getMessage();
+      }
+    }
+
+    // Which icon is on now (the first one in the list is the default).
+    @JavascriptInterface
+    public String getIcon(String allNames) {
+      try {
+        PackageManager pm = getPackageManager();
+        String[] names = allNames.split(",");
+        for (String n : names) {
+          if (!n.isEmpty() && pm.getComponentEnabledSetting(iconAlias(n)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return n;
+        }
+        return names[0];
+      } catch (Exception e) {
+        return "";
+      }
     }
 
     // Saves a base64 PDF into the public Downloads folder. Returns "ok" or "error: ...".
